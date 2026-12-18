@@ -117,10 +117,39 @@ where $M(k) = X_{3k/2 + 3}$ if $k$ is even, and $M(k) = Z_{(3k+1)/2}$ if $k$ is 
      $$k \equiv 2 \pmod 3 \quad\text{and}\quad n \bmod 27 \in \{20, 26\}.$$
      Specifically, $X_7$ gives $n \equiv 23 \pmod{24} \implies n' = (9n+1)/8 \equiv 26 \pmod{27}$, and $Y_2$ gives $n \equiv 18 \pmod{24} \implies n' = (9n-2)/8 \equiv 20 \pmod{27}$.
    - **Immediate consequence:** Since the 1-pass halting line `zh` has $n = 12k + 9 \equiv 0 \pmod 3$, **no fresh $Z_k(n)$ can ever halt in 1 pass!** Any halt from blank tape *must* be a **multi-pass** halt inside the bad $Z_k$ region (starting at $k \equiv 2 \pmod 3$, $n \bmod 27 \in \{20, 26\}$).
-3. **Exhaustive forward scan of all reachable $(X_0, n_1)$ for $41 \le n_1 < 2{,}000{,}000$** (`666,653` starts with $n_1 \equiv 2 \pmod 3$):
-   - **Zero** bad-$Z$ hits ($n < 12k + 12$) for all $n_1 \ge 41$ up to $2{,}000{,}000$.
-   - Smallest ratio $n/(12k+12)$ achieved is **`2.05556`** (at $n_1 = 44$); the largest $n_1$ with ratio $< 3.0$ is $n_1 = 167$.
-   - (For tiny starts $n_0 < 40$, only $(\mathbf{1}, 8)$, $(\mathbf{1}, 11)$, $(\mathbf{1}, 13)$, $(\mathbf{1}, 15)$ enter the bad $Z$ region, and none of them halt on raw `tm`.)
+3. **Universal Phase Safety from $(X_0, n_1)$ — Exhaustive Forward Scan, Exact DP Bounds, Exact 2-Adic Branch-and-Bound, and Adversarial Beam Search (`bb6_70770_phase_search.rs`):**
+   - **Target hypothesis tested:** For every $n_1 \ge 41$ with $n_1 \equiv 2 \pmod 3$, the $X/Y$ phase starting at $(X_0, n_1)$ never enters the bad-$Z_k$ region ($n < 12k + 12$). **Result: SURVIVED** every exact and adversarial test (**zero** bad-$Z$ hits).
+   - **Extended exhaustive forward scan ($41 \le n_1 < 5 \times 10^{10}$, $n_1 \equiv 2 \pmod 3$):** Verified all **`16,666,666,653`** starts (`25,000×` beyond the $2\cdot 10^6$ baseline, `5,463,039,020` $Z$-exits; 218s on 16 cores with automatic `u64 -> u128 -> BigUint` promotion) with **0 bad-$Z$ hits**.
+     - Global minimum ratio $n/(12k+12)$ remains **`2.05556`** (`74/36`) at $n_1 = 44$ ($Z_2, T = 4$); the largest start with ratio $< 3.0$ remains $n_1 = 167$ ($Z_8(269), T = 4$, ratio `2.49074`).
+     - Minimum ratio climbs almost linearly across every decade: `6,706.69` in $[2\cdot 10^6, 10^8)$ ($n_1 = 2{,}351{,}783 \to Z_{170}, T=15$), `233,239.73` in $[10^8, 10^9)$ ($n_1 = 107{,}145{,}575 \to Z_{176}, T=13$), `1,976,148.33` in $[10^9, 10^{10})$ ($n_1 = 1{,}021{,}277{,}543 \to Z_{176}, T=12$), and `14,594,369.09` in $[10^{10}, 5\cdot 10^{10})$ ($n_1 = 10{,}712{,}032{,}748 \to Z_{452}, T=17$).
+     - Deepest $Z$-exit $k$: **`16,888,265`** at $n_1 = 7{,}973{,}117{,}447$ ($T = 279, n \approx 1.49 \times 10^{24}$, ratio $7.35 \times 10^{15}$). Longest phase: **`T = 332`** at $n_1 = 47{,}073{,}752{,}780$ ($Z_{37040}, n \approx 4.52 \times 10^{27}$, ratio $1.02 \times 10^{22}$).
+     - (For tiny starts $5 \le n_1 < 41$ with $n_1 \equiv 2 \pmod 3$, the complete bad-$Z$ hit set is $n_1 = 17 \to Z_2(26)$ ($T=3$), $n_1 = 20 \to Z_2(26)$ ($T=2$), and $n_1 = 23 \to Z_{17}(80)$ ($T=9$), corresponding to $(\mathbf{1}, 8), (\mathbf{1}, 11), (\mathbf{1}, 13), (\mathbf{1}, 15)$—none halt on raw `tm`.)
+   - **Exact DP bound on `max_k(T)` & phase-length threshold $T_{\min}$:** Setting $u = k + 6$ reduces the multiplying branch $M(k) = 3(k/2)+3$ to pure scaling $u \mapsto \frac{3}{2} u$ (even $u$), and $X_k, Y_k$ share identical transition multisets (disallowing `1` and $(X, 0)$ resets) for every $k \ge 0$. A lock-free 16-core modulo-$2^{28}$ sound DP upper-bound relaxation matched against a width-800k lookahead beam lower bound proves **100% exact `max_k(T)` for every $2 \le T \le 94$ and $T = 96$**, with tight sound upper bounds through $T = 120+$ (using $c_r \ge -5 \implies n_T \ge 5 + (9/8)^T (n_1 - 5)$ and exact integer arithmetic for $N_{\max}(T) = 5 + \lfloor (8^T(12 k_T + 7) - 1)/9^T \rfloor$):
+
+     | $T$ | Status (`UB28/LB`) | `max_k(T)` (LB / Exact) | Sound `UB28(T)` | Sound $N_{\max}(T)$ |
+     |---:|---|---:|---:|---:|
+     | `2` | **EXACT** | `5` | `5` | `57` |
+     | `9` | **EXACT** | `113` | `113` | `477` |
+     | `49` | **EXACT** | `41,207,447` | `41,207,447` | `1,540,581` ($< 2\cdot 10^6$) |
+     | `50` | **EXACT** | `92,716,763` | `92,716,763` | `3,081,158` |
+     | `70` | **EXACT** | `57,322,850,099` | `57,322,850,099` | `180,647,710` |
+     | `80` | **EXACT** | `1,936,182,550,145` | `1,936,182,550,145` | `1,878,995,556` |
+     | `90` | **EXACT** | `50,319,529,083,023` | `50,319,529,083,023` | `15,038,024,707` |
+     | `94` | **EXACT** | `202,508,672,514,998` | `202,508,672,514,998` | `37,782,245,256` |
+     | `95` | `1.064×` | `254,144,792,212,061` | `270,404,367,046,889` | `44,844,100,253` ($< 5\cdot 10^{10}$) |
+     | `96` | **EXACT** | `457,079,333,594,000` | `457,079,333,594,000` | `67,379,948,802` |
+     | `100` | `1.262×` | `1,542,642,750,879,755` | `1,947,220,547,276,066` | `179,202,533,370` |
+     | `110` | `2.218×` | `48,850,740,794,512,949` | `108,326,931,363,844,052` | `3,070,013,022,301` |
+     | `112` | `3.279×` | `74,366,823,439,017,689` | `243,812,804,743,184,621` | `5,459,529,819,642` |
+     | `120` | `4.123×` | `1,515,134,983,905,059,756` | `6,247,114,414,827,157,508` | `54,520,271,819,152` |
+
+     Combined with the $5\cdot 10^{10}$ exhaustive forward scan, this rigorously establishes **$T_{\min} = 96$** (up from $T_{\min} = 50$ for the $2\cdot 10^6$ baseline).
+   - **Exact 2-adic branch-and-bound ($T = 96 \dots 112$, $H = 5\cdot 10^{10}$):** Maintaining $(a_t, b_t)$ incrementally ($d_t = (r_t - b_t)\bmod 8$, $a_{t+1} = a_t + d_t 8^t$, $b_{t+1} = (9(b_t + d_t 9^t) + c_{r_t})/8$), CRT-lifting with $n_1 \equiv 2 \pmod 3$ and $n_1 \ge H$, and pruning against a sound backward exact-$c_r$ / mod-24 upper-bound table $U(\text{tail}, k, T - t)$ (sanity-checked at $h_{\min}=5, T \le 20$ to recover exactly $n_1 = 17, 20, 23$) **exhaustively proved zero counterexamples for ALL phase lengths $T \le T_{\text{exact}} = 112$** across **every** $n_1 \ge 41$ ($n_1 \equiv 2 \pmod 3$). Across $T = 96 \dots 112$ (476s on 16 cores), the search traversed `24,688,245,152` tree nodes and simulated `5,923,459,496` surviving 2-adic leaf candidates (max tree depth 14, covering $n_1$ up to $U(X, 0, 112) = 5{,}459{,}529{,}819{,}575 \approx 5.46\cdot 10^{12}$, a $109\times$ range leverage over the forward scan). **Rigorous consequence:** any counterexample to Universal Phase Safety must simultaneously satisfy **$n_1 \ge 5 \times 10^{10}$** AND **$T \ge 113$**.
+   - **Adversarial 2-adic beam search & surviving-branch density ($T \ge 113$, $n_1$ up to $10^{120}$):**
+     - *Exact density vs. $(31/36)^T$ heuristic ($T = 2 \dots 52$):* Exact word-count DP confirms the Perron-Frobenius expected-counterexample rate $E(T) = 4 \cdot 9^{-T}\sum_{w \to Z}(k_T(w)+1)$ converges monotonically from below to $(31/36)^T$ ($E(52)/E(51) = 0.85882 \to 31/36 = 0.86111$; surviving-branch step ratio $0.93180 \to 15/16 = 0.9375$; $C_{52} = E(52)/(31/36)^{52} = 0.24413$). Exact $E(2..9) = 1.630$ compares cleanly with the 3 real tiny hits ($n_1 = 17, 20, 23$), and the conservative tail expectation across **all** $T \ge 113$ combined is **$\sum_{T \ge 113} E(T) \le 8.07 \times 10^{-8}$** ($\le 2.44 \times 10^{-8}$ for $T > 120$).
+     - *Multi-objective 2-adic beam search ($L = 1 \dots 55$, `I256` exact CRT lifting):* Over `977,000` unique targeted candidates (`746,396` strictly enforcing $n_1 \ge 5\cdot 10^{10}$ at width 120k + `231,449` unrestricted at width 40k, spanning $n_1$ up to $>10^{40}$) fully simulated via exact `BigUint` `emap_step` yielded **0 bad-$Z$ hits** (deepest $Z$-exit $k = 6.09 \times 10^{10}$, longest phase $T = 232$). Tightest ratio for $n_1 \ge 5\cdot 10^{10}$: `5.330e7` at $n_1 = 58{,}551{,}903{,}575 \to Z_{1085}$ ($T = 21$); tightest for $T \ge 113$: `3.467e11` at $n_1 = 64{,}006{,}827{,}911 \to Z_{21152}$ ($T = 120$). Per-scale tightest ratios rise monotonically: $10^{7.73}$ ($[5\cdot 10^{10}, 10^{12})$), $10^{10.71}$ ($[10^{14}, 10^{16})$), $10^{12.51}$ ($[10^{16}, 10^{20})$), $10^{16.11}$ ($[10^{20}, 10^{25})$), $10^{20.60}$ ($[10^{25}, 10^{30})$), $10^{24.93}$ ($[10^{30}, 10^{40})$), and $10^{33.70}$ ($\ge 10^{40}$).
+     - *Exact `BigInt` optimal-word inversion ($T = 40 \dots 135$, 1,440 top-$k$ words up to $n_1 \sim 10^{120}$):* **0 bad-$Z$ hits**; minimum $\log_{10}(\text{ratio})$ matches the uniform 2-adic expectation $T\log_{10} 9 - \log_{10}(12k_T+12)$ within ~1 order of magnitude ($10^{95.15}$ vs $10^{95.25}$ at $T=120$; $10^{106.60}$ vs $10^{107.45}$ at $T=135$).
+     - *24.5M-start targeted high-$k$ prefix sweep ($L = 12 \dots 18$, top 3,500 prefixes $\times$ 1,000 CRT shifts, $n_1 \in [5\cdot 10^{10}, 10^{19}]$):* `24,500,000` targeted $Z$-exits (`46,940` with $T \ge 113$), **0 bad-$Z$ hits** (tightest overall `6.253e7` at $n_1 = 51{,}502{,}510{,}439 \to Z_{356}, T=14$; tightest $T \ge 113$ is `2.271e12` at $n_1 = 4{,}022{,}578{,}903{,}874 \to Z_{202964}, T=120$).
 4. **Exhaustive backward BFS from all ~375,000 mod-27-valid bad $Z_k$ with $k < 1{,}500$:**
    - Only **two** bad-$Z$ states reach $(\mathbf{1}, n_0)$ or $(X_0, n_1)$: $(Z_2, 26)$ from $(\mathbf{1}, 13)$ and $(Z_{17}, 80)$ from $(\mathbf{1}, 15)$—neither halts on raw `tm`.
    - Backward trees do **not** have a uniform bounded depth: they reach depth **43** already at $(Z_{1016}, 10529)$.
@@ -142,7 +171,7 @@ where $M(k) = X_{3k/2 + 3}$ if $k$ is even, and $M(k) = Z_{(3k+1)/2}$ if $k$ is 
 | **5. Backward BFS / reverse reachability bound** | **Failed** | Backward trees from bad $Z_k$ grow unboundedly (depth 43 by $k=1016$); `n -> (9n+c)/8` is a bijection on $\mathbb{Z}/8^t\mathbb{Z}$, so arbitrarily long $X_7$/$Y_2$ pumping sequences exist 2-adically. |
 | **6. Persistent barrier / fixed sub-run (like `#2090`)** | **Not applicable** | No frozen prefix exists: every pass sweeps from `E>` at the left edge all the way through `(10)^n` to the tail. |
 | **7. Closed multi-pass exit grammar for `Z_k`** | **Failed** | Tail end-words are rewritten on every pass (57+ distinct shapes by $k < 30$, unboundedly growing with $k$). |
-| **8. Phase ratio lower bound from `(X_0, n_1)`** | **Empirically true, Collatz-hard** | Holds for all 666,653 starts $41 \le n_1 < 2\cdot 10^6$ (min ratio $2.05556$), but proving it for all $n_1 \ge 41$ requires bounding base-8 digit runs of $(9/8)^T$ orbits (an open Mahler/Collatz-type problem). |
+| **8. Universal Phase Safety from `(X_0, n_1)` ($n_1 \ge 41, n_1 \equiv 2 \pmod 3$)** | **Survived (proved to $n_1 < 5\cdot 10^{10}$ & $T \le 112$; Collatz-hard globally)** | Zero bad-$Z$ hits across all 16.67B starts $n_1 < 5\cdot 10^{10}$ (min ratio $2.05556$ at $n_1=44$), exact 2-adic BnB through $T_{\text{exact}} = 112$ (24.7B nodes, $U \le 5.46\cdot 10^{12}$), and >25M adversarial beam/inversion starts up to $10^{120}$ (tail expectation $\le 8.1\cdot 10^{-8}$). Still requires bounding base-8 digit runs of $(9/8)^T$ orbits beyond $3\cdot 8^L > H$ (Mahler/Collatz-hard). |
 
 ### 2.5 Machine-Checked Coq Theorems (`M_1RBHHH_..._Analysis.v`)
 
@@ -161,7 +190,7 @@ Every theorem below is verified by `coqc` (31s) with `Closed under the global co
 ### 2.6 What Can Be Pursued Further on Machine 1
 
 1. **Tighten the multi-pass halting characterization:** Formalize the infinite `zr2 -> zr11` mod-27-valid halting family (parameterized by $j = 9m$, $m \equiv 2 \pmod 8$) in Coq, extending `mod_all_Z_witness_halts` from a single concrete witness to an infinite mod-27-valid family.
-2. **Diophantine / Mahler-type analysis of $(9/8)^T$ base-8 digit runs:** Proving non-halting reduces to showing that along the specific blank-tape orbit, no $X/Y$ phase starting at $(X_0, n_1)$ ever encounters enough $X_7/Y_2$ transitions (ratio $(3/2)/(9/8) = 4/3$ per step, requiring $\Omega(\log n_1)$ hits in a single phase before $k$ drains to $0$) to make $12k + 12 > n$. Any breakthrough here would be a major number-theoretic result on base-8 digit correlations of $(9/8)^T$ iterates (analogous to Mahler's $3/2$-problem / Antihydra).
+2. **Diophantine / Mahler-type analysis of $(9/8)^T$ base-8 digit runs (and implications of Universal Phase Safety surviving):** Because Universal Phase Safety survived exhaustive verification to $n_1 < 5\cdot 10^{10}$ and $T \le 112$ plus >25M adversarial 2-adic probes up to $10^{120}$ (leaving tail expectation $\le 8.1\cdot 10^{-8}$), **Universal Phase Safety itself remains the cleanest conjectured bridge to unconditional non-halting** (unlike local linear guards, modular congruences, or regular invariants, all of which are now refuted). Our adversarial beam search pinpoints the exact mechanism: while $3\cdot 8^L < H$, choosing base-8 digits $d_t$ freely lets an adversary push $n_t/(12k_t+12)$ down by $\sim 0.80$/step, but once $3\cdot 8^L$ exceeds $H$, staying small forces $d_t = 0$ (pseudorandom base-8 digits of $(9/8)^T$ iterates) and the minimum ratio immediately rebounds upward. Closing this gap unconditionally requires a number-theoretic bound preventing $\Omega(\log n_1)$ simultaneous base-8 digit hits along $(9/8)^T$ orbits (analogous to Mahler's $3/2$-problem / Antihydra); meanwhile, finite-length certification can be pushed past $T_{\text{exact}} = 112$ directly by tightening the modulo-$2^M$ DP upper bound ($M > 28$) and extending the exact 2-adic branch-and-bound.
 3. **Coq port of `emap_step` soundness + far-orbit certification:** Porting the 83-case `next_sound` proof to BusyCoq would yield a zero-axiom Coq lower bound on non-halting step counts (matching or surpassing Lean's $10^5$-pass / $10^{16,000}$-step certificate).
 4. **Full characterization of bad-$Z_k$ exit words:** Even though naive block-plus-suffix lists do not close, understanding whether the secondary $9/8$ level (for $n \equiv 7 \pmod 8$) organizes the exits into a finite tree/stack automaton could remove the raw-step fallback from `halts_iff_hybrid`.
 
@@ -278,10 +307,21 @@ coqc -Q verify BusyCoq -Q verify/BigInt BigInt verify/M_1RBHHH_1LC0LD_0RF0LD_0LE
 
 # Verify Machine 2 obstruction theorems (2x "Closed under the global context", ~18s)
 coqc -Q verify BusyCoq -Q verify/BigInt BigInt verify/M_1RB1LA_1RC0LD_1LB0RE_0LA0LC_0RD1RF_0RBHHH_Obstruction.v
+
+# Build and run Machine 1 Universal Phase Safety adversarial 2-adic search & verification suite
+rustc -C opt-level=3 -C target-cpu=native bb6_70770_phase_search.rs -o bb6_70770_phase_search.exe
+./bb6_70770_phase_search.exe verify                                    # Quick (<1s) baseline, witness & BnB sanity check
+./bb6_70770_phase_search.exe dp 28 170 ub28_table.txt                  # Step 1: exact/sound Mod-2^28 DP bounds (~2.5m)
+./bb6_70770_phase_search.exe scan 50000000000 16                       # Step 2.1: exhaustive scan to 5e10 (~3.6m, 16 cores)
+./bb6_70770_phase_search.exe bnb ub28_table.txt 50000000000 96 112 16  # Step 2.2: exact 2-adic BnB T=96..112 (~8m, 16 cores)
+./bb6_70770_phase_search.exe density 52                                # Step 3: exact E(T) & surviving-branch density (~13s)
+./bb6_70770_phase_search.exe beam 50000000000 16                       # Step 3: heavy beam search + T<=135 inversions (~15s)
+./bb6_70770_phase_search.exe sweep 50000000000 16                      # Step 3: 24.5M-start high-k prefix rollout sweep (~3s)
 ```
 
 ### Files on This Branch (`bb6-nested-countdown-70770-162730`)
 
 - [`BB6-nested-countdown-70770-162730.md`](BB6-nested-countdown-70770-162730.md) — this report
+- [`bb6_70770_phase_search.rs`](bb6_70770_phase_search.rs) — Machine 1 (`#70770`) Universal Phase Safety DP, exhaustive scan, exact 2-adic BnB, density, and adversarial beam-search tool
 - [`verify/M_1RBHHH_1LC0LD_0RF0LD_0LE0RA_0LC1RA_1RC1RD_Analysis.v`](verify/M_1RBHHH_1LC0LD_0RF0LD_0LE0RA_0LC1RA_1RC1RD_Analysis.v) — Machine 1 (`#70770`) Coq proofs
 - [`verify/M_1RB1LA_1RC0LD_1LB0RE_0LA0LC_0RD1RF_0RBHHH_Obstruction.v`](verify/M_1RB1LA_1RC0LD_1LB0RE_0LA0LC_0RD1RF_0RBHHH_Obstruction.v) — Machine 2 (`#162730`) Coq proofs
